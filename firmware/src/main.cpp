@@ -3,6 +3,7 @@
 
 #include "board_config.h"
 #include "ppg_stream.h"
+#include "mpu6050.h"
 
 namespace {
 bool sensorBusReady = false;
@@ -139,22 +140,32 @@ void setup() {
   Serial.println("Send p to start raw Red/IR capture; x to stop and shut down LEDs.");
   Serial.println("Commands s/v stop capture before diagnostics. PC viewer starts capture with p.");
 }
+void stopSensors() {
+    ppg_stream::stop();
+    mpu6050::stop();
+}
 
 void loop() {
   if (Serial.available() > 0) {
     const int command = Serial.read();
     if (command == 's' || command == 'S') {
-      ppg_stream::stop();
+      stopSensors();
       scanSensorBus();
     } else if (command == 'v' || command == 'V') {
-      ppg_stream::stop();
+      stopSensors();
       verifySensorLinks();
     } else if ((command == 'p' || command == 'P') && sensorBusReady) {
-      if (checkIdleLines()) ppg_stream::start();
+      if (checkIdleLines()) {
+        mpu6050::start();
+        ppg_stream::start();
+      }
     } else if (command == 'x' || command == 'X') {
-      ppg_stream::stop();
+      stopSensors();
     }
   }
   ppg_stream::service();
+  if (ppg_stream::active()) {
+    mpu6050::service();
+  }
   delay(1);
 }
